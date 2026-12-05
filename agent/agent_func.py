@@ -1,11 +1,13 @@
 import json
 from pathlib import Path
+from rag import load_or_build_index, embed, cosine
 
 WORKSPACE = Path(__file__).parent / "workspace"
 WORKSPACE.mkdir(exist_ok=True)
 
 DOCS_DIR = Path(__file__).parent / "workspace" / "docs"
 
+MIN_SCORE = 0.45
 
 def list_files() -> str:
     try:
@@ -25,7 +27,7 @@ def read_file(path: str) -> str:
     except Exception as e:
         return f"ОШИБКА: {e}"
 
-def search_docs(query: str, limit: int = 3) -> str:
+def keyword_search_docs(query: str, limit: int = 3) -> str:
     """Keyword-поиск."""
     if not DOCS_DIR.exists():
         return "ОШИБКА: папка workspace/docs/ не найдена"
@@ -52,6 +54,35 @@ def search_docs(query: str, limit: int = 3) -> str:
 
     results.sort(key=lambda x: -x[0])
     lines = [f"[{fname}] (score={s})\n{snip}\n" for s, fname, snip in results[:limit]]
+    return "\n---\n".join(lines)
+
+def search_docs(query: str, limit: int = 3) -> str:
+    index = load_or_build_index()
+    chunks = index["chunks"]
+    if not chunks:
+        return "ОШИБКА: docs/ пуста"
+
+    # эмбеддинг запроса той же моделью
+    q_vec = embed([query])[0]
+
+    # косинус со всеми векторами индекса
+    scored = []
+    for c in chunks:
+        score = cosine(q_vec, c["vector"])
+        scored.append((score, c))
+
+    scored.sort(key=lambda x: -x[0])
+    top = scored[:limit]
+
+    # порог: если лучший ниже MIN_SCORE — нет похожих
+    if top[0][0] < MIN_SCORE:
+        return f"ОШИБКА: нет похожих фрагментов (лучший cos={top[0][0]:.2f} < {MIN_SCORE})"
+
+    # формат: [file § title] cos=0.74 + текст до 400 символов
+    lines = []
+    for score, c in top:
+        title = c["title"] or "(без заголовка)"
+        lines.append(f"[{c['file']} § {title}] cos={score:.2f}\n{c['text'][:400]}")
     return "\n---\n".join(lines)
 
 def write_file(path: str, content: str) -> str:
