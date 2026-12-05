@@ -23,6 +23,7 @@
 .env
 agent/workspace/
 agent/sessions/*.json
+agent/index/
 __pycache__/
 *.pyc
 
