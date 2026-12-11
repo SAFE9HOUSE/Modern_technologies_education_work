@@ -19,11 +19,12 @@
 *.tar.gz
 *.rar
 
-# Lab 2
+# LAB
 .env
 agent/workspace/
 agent/sessions/*.json
 agent/index/
+agent/workspace/notes/
 __pycache__/
 *.pyc
 
