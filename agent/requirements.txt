@@ -2,3 +2,5 @@ openai
 python-dotenv
 httpx
 httpx[socks]
+mcp[cli]>=2,<3
+anyio
